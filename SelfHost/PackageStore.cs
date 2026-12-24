@@ -12,6 +12,7 @@ public sealed class PackageStore
     public const long MaxBytes = MaxPackageSizeMb * 1024L * 1024;
     public const long MaxUnpackedBytes = 4L * 1024 * 1024 * 1024;
     private readonly ConcurrentDictionary<string, byte[]> packages = new();
+    private readonly ConcurrentDictionary<(string Id, string Path), Lazy<byte[]?>> media = new();
 
     public async Task<string> UploadAsync(Stream source, CancellationToken cancellation)
     {
@@ -59,12 +60,18 @@ public sealed class PackageStore
               path.StartsWith("Audio/", StringComparison.Ordinal) ||
               path.StartsWith("Video/", StringComparison.Ordinal) ||
               path.StartsWith("Html/", StringComparison.Ordinal))) return null;
+        // Unpack each file once: players and range requests ask for the same media many times.
+        return media.GetOrAdd((id, path), _ => new Lazy<byte[]?>(() => Unpack(bytes, path))).Value;
+    }
+
+    private static byte[]? Unpack(byte[] bytes, string path)
+    {
         using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
         var entry = zip.GetEntry(path) ?? zip.Entries.FirstOrDefault(e => Uri.UnescapeDataString(e.FullName) == path);
         if (entry is null) return null;
-        using var output = new MemoryStream();
+        using var output = new MemoryStream((int)entry.Length);
         using var input = entry.Open();
         input.CopyTo(output);
-        return output.ToArray();
+        return output.Length == output.Capacity ? output.GetBuffer() : output.ToArray();
     }
 }
