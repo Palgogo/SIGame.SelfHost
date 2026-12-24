@@ -150,7 +150,7 @@ export function GameTable(): JSX.Element {
 		<div id="table" style={themeProperties}>
 			<div className="tableBackground" style={backgroundProperties} aria-hidden="true" />
 			{caption ? (
-				<div className="tableCaption">
+				<div className={`tableCaption ${mode === TableMode.RoundTable && !caption.trim() ? 'empty' : ''}`}>
 					<div className='caption__left'>
 						{noRiskMode ? <div title={localization.noRiskQuestion}>🛡</div> : ''}
 						<CensorButton />

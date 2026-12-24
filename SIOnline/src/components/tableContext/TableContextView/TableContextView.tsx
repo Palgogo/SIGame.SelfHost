@@ -102,6 +102,11 @@ function renderBody(
 		return <EditTableButton />;
 	}
 
+	// There is no hint while a question is being chosen, so a phone gives this line to the table
+	if (role === Role.Showman && tableMode === TableMode.RoundTable && windowWidth < Constants.WIDE_WINDOW_WIDTH) {
+		return null;
+	}
+
 	return defaultView;
 }
 

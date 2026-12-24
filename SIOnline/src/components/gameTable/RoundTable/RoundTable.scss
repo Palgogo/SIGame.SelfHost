@@ -319,40 +319,78 @@
 	}
 }
 
-// Portrait phone: the theme is a caption above a full width row of questions
+// The wrapper matters only on a portrait phone
+#table .roundTable .questions {
+	display: contents;
+}
+
+// Portrait phone: the theme is a caption above its questions. The number of columns and the caption height
+// come from fitQuestionTable, and each theme gets height for its own number of lines.
 @media screen and (max-width: 1099px) and (orientation: portrait) {
 	#table .roundTable:not(.hexagonal) {
+		overflow: hidden auto;
+
 		.roundTableRow {
-			display: grid;
-			grid-template-columns: repeat(var(--portrait-cols, 5), minmax(0, 1fr));
-			grid-template-rows: clamp(22px, 4.5vh, 40px);
-			grid-auto-rows: minmax(0, 1fr);
+			flex: var(--lines, 1) 0 var(--caption-height, 40px);
+			flex-direction: column;
 			align-items: stretch;
-			padding: 3px 2px;
+			justify-content: flex-start;
+			// 44px is a line with buttons of 40px; a crowded round scrolls instead of shrinking further
+			min-height: calc(var(--caption-height, 40px) + var(--lines, 1) * 44px);
+			padding: 0 2px;
 		}
 
-		.roundTableCell {
-			height: auto;
-			min-height: 0;
-			margin: 1px 2px;
+		.roundTableRow.finished,
+		.questHeader.played {
+			display: none;
 		}
 
 		.themeHeader {
-			grid-column: 1 / -1;
+			flex: 0 0 var(--caption-height, 40px);
+			height: auto;
+			margin: 0;
 			background: none;
 			border: 0;
 		}
 
 		.themeHeader div {
-			padding: 0 4px;
+			padding: 2px 6px;
+			line-height: 1.1;
+		}
+
+		.questions {
+			flex: 1 1 0;
+			min-height: 0;
+			display: flex;
+			flex-wrap: wrap;
+			align-content: stretch;
 		}
 
 		.questHeader {
+			flex: 1 1 calc(100% / var(--portrait-cols, 5) - 6px);
+			height: auto;
+			min-height: 0;
+			margin: 2px;
 			border-radius: 8px;
 		}
 
 		.roundTableCell.questHeader div {
-			padding: 2px;
+			padding: 2px 5cqw;
 		}
+	}
+}
+
+// While the table is edited, a played question can be restored, so its place has to be visible
+#table .roundTable:not(.hexagonal) .questHeader.editable:not(.active) {
+	border: 2px dashed rgba(255, 255, 255, 0.35);
+}
+
+// A touch screen keeps :hover after a tap, which looks like a chosen question
+@media (hover: none) {
+	#table .roundTable.selectable:not(.hexagonal) .questHeader.active:hover {
+		background: rgba(255, 255, 255, 0.14);
+		border-color: rgba(255, 255, 255, 0.3);
+		box-shadow: none;
+		transform: none;
 	}
 }

@@ -43,7 +43,7 @@ const initialState: SettingsState = {
 	appSound: false,
 	mainMenuSound: false,
 	floatingControls: false,
-	playersViewMode: 'compact',
+	playersViewMode: 'hidden',
 	fullScreen: false,
 	sex: Sex.Male,
 	avatarKey: null,

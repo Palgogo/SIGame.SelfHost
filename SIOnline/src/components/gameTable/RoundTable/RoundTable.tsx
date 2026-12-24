@@ -6,6 +6,7 @@ import ThemeInfo from '../../../model/ThemeInfo';
 import { useAppDispatch, useAppSelector } from '../../../state/hooks';
 import { toggleQuestion } from '../../../state/room2Slice';
 import { selectQuestion } from '../../../state/serverActions';
+import fitQuestionTable from '../../../utils/fitQuestionTable';
 
 import './RoundTable.scss';
 
@@ -31,6 +32,22 @@ export function RoundTable(props: RoundTableProps) {
 
 	// Toggles all theme questions: hides available questions on click and restores them on a repeated click until another element is edited.
 	const [themeMemory, setThemeMemory] = React.useState<{ themeIndex: number; indices: number[] } | null>(null);
+
+	const tableRef = React.useRef<HTMLDivElement>(null);
+	const [size, setSize] = React.useState({ width: 0, height: 0 });
+
+	React.useEffect(() => {
+		const table = tableRef.current;
+
+		if (!table || typeof ResizeObserver === 'undefined') {
+			return undefined;
+		}
+
+		const observer = new ResizeObserver(() => setSize({ width: table.clientWidth, height: table.clientHeight }));
+		observer.observe(table);
+
+		return () => observer.disconnect();
+	}, []);
 
 	const onThemeHeaderClick = (themeIndex: number) => {
 		if (!room.isEditTableEnabled) {
@@ -84,13 +101,26 @@ export function RoundTable(props: RoundTableProps) {
 
 	const columnCount = Math.max(1, ...props.roundInfo.map(t => t.questions.length));
 
-	// On a portrait phone long rows are split in two while there is enough height, so buttons stay wide
-	const portraitColumnCount = columnCount > 5 && props.roundInfo.length <= 4 ? Math.ceil(columnCount / 2) : columnCount;
+	// On a portrait phone played questions and finished themes leave the table and the rest grows.
+	// They stay while the table is edited, because a played question can be restored there.
+	const isQuestionShown = (themeIndex: number, questionIndex: number) =>
+		room.isEditTableEnabled ||
+		props.roundInfo[themeIndex].questions[questionIndex] > -1 ||
+		(themeIndex === props.activeThemeIndex && questionIndex === props.actionQuestionIndex);
+
+	const shownCounts = props.roundInfo.map((t, ti) => t.questions.filter((_, qi) => isQuestionShown(ti, qi)).length);
+	const longestPrice = Math.max(3, ...props.roundInfo.flatMap(t => t.questions).map(q => q.toString().length));
+	const portrait = fitQuestionTable(shownCounts.filter(count => count > 0), size.width, size.height, longestPrice);
 
 	return (
 		<div
+			ref={tableRef}
 			className={`roundTable ${props.isSelectable ? 'selectable' : ''} ${props.isHexagonal ? 'hexagonal' : ''}`}
-			style={{ '--hex-cols': columnCount, '--portrait-cols': portraitColumnCount } as React.CSSProperties}>
+			style={{
+				'--hex-cols': columnCount,
+				'--portrait-cols': portrait.columns,
+				'--caption-height': `${portrait.captionHeight}px`,
+			} as React.CSSProperties}>
 			{props.roundInfo.map((themeInfo, themeIndex) => {
 				const className = themeIndex % 2 === 0 ? 'right' : 'left';
 				const hasQuestions = themeInfo.questions.some(q => q > -1);
@@ -100,25 +130,31 @@ export function RoundTable(props: RoundTableProps) {
 				const isExtended = props.isHexagonal && themeIndex % 2 === 1;
 				const themeClassName = `roundTableCell themeHeader ${isThemeEditable ? 'editable' : ''} ${hasQuestions ? 'active' : ''} ${isExtended ? 'extended' : ''}`;
 
-				return (<div key={themeIndex} className={`roundTableRow ${className}`}>
+				const rowStyle = { '--lines': Math.ceil(shownCounts[themeIndex] / portrait.columns) } as React.CSSProperties;
+
+				return (<div
+					key={themeIndex}
+					className={`roundTableRow ${className} ${shownCounts[themeIndex] === 0 ? 'finished' : ''}`}
+					style={rowStyle}>
 					<div
 						className={themeClassName}
 						onClick={() => onThemeHeaderClick(themeIndex)}>
 						<AutoSizedText minFontSize={8} maxFontSize={60}>
-							{hasQuestions ? themeInfo.name : ''}
+							{hasQuestions || room.isEditTableEnabled ? themeInfo.name : ''}
 						</AutoSizedText>
 					</div>
 
 					{/* On odd rows the header itself extends over the half-cell offset */}
 
-					{themeInfo.questions.map((question, questionIndex) => {
+					<div className="questions">{themeInfo.questions.map((question, questionIndex) => {
 						const isActive = question > -1;
 
 						const isBlinking = themeIndex === props.activeThemeIndex &&
 							questionIndex === props.actionQuestionIndex;
 
 						const questionClassName = 'roundTableCell questHeader ' +
-							`${room.isEditTableEnabled ? 'editable' : ''} ${isActive ? 'active' : ''} ${isBlinking ? 'blink' : ''}`;
+							`${room.isEditTableEnabled ? 'editable' : ''} ${isActive ? 'active' : ''} ${isBlinking ? 'blink' : ''} ` +
+							`${isQuestionShown(themeIndex, questionIndex) ? '' : 'played'}`;
 
 						// Parent div is needed for padding with percentages to work correctly
 						return (
@@ -131,7 +167,7 @@ export function RoundTable(props: RoundTableProps) {
 								</AutoSizedText>
 							</div>
 						);
-					})}
+					})}</div>
 
 					{props.isHexagonal && themeIndex % 2 === 0 ? <div className="hexSpacer" /> : null}
 				</div>);

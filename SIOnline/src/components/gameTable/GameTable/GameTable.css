@@ -316,3 +316,10 @@
         margin-top: 50px;
     }
 }
+
+/* The question table has no caption, so a phone gives this line to the questions */
+@media screen and (max-width: 1099px) {
+    .tableCaption.empty {
+        display: none;
+    }
+}
