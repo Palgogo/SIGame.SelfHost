@@ -7,6 +7,9 @@ internal sealed class EmptyRoomCleanup(GameRegistry games) : BackgroundService
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
         while (await timer.WaitForNextTickAsync(stoppingToken))
+        {
             await games.RemoveEmptyRoomsAsync();
+            await games.RemoveUnusedPackagesAsync();
+        }
     }
 }

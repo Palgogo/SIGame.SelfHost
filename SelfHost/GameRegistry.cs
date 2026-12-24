@@ -8,6 +8,7 @@ public sealed class GameRegistry(PackageStore packages, IHubContext<HostHub> hos
     IHubContext<LobbyHub> lobby, ILoggerFactory logs, TimeProvider clock) : IAsyncDisposable
 {
     public static readonly TimeSpan EmptyRoomTimeout = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan UnusedPackageTimeout = TimeSpan.FromMinutes(30);
     private readonly ConcurrentDictionary<int, GameRoom> games = new();
     private readonly SemaphoreSlim creation = new(1);
     private int nextId;
@@ -72,6 +73,19 @@ public sealed class GameRegistry(PackageStore packages, IHubContext<HostHub> hos
                 logs.CreateLogger<GameRegistry>().LogError(ex, "Could not clean up empty game {Id}", room.Id);
             }
         }
+    }
+
+    public async Task RemoveUnusedPackagesAsync()
+    {
+        // Under the creation lock a new room cannot open a package while it is being removed.
+        await creation.WaitAsync();
+        int removed;
+        try { removed = packages.RemoveUnused(games.Values.Select(g => g.PackageId).ToHashSet(), UnusedPackageTimeout, clock); }
+        finally { creation.Release(); }
+        if (removed == 0) return;
+        logs.CreateLogger<GameRegistry>().LogInformation("Removed {Count} unused packages", removed);
+        // An idle server allocates too little to start a collection by itself.
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
     }
 
     public async ValueTask DisposeAsync()

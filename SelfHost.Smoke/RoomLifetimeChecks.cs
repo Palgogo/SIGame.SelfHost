@@ -17,6 +17,7 @@ internal static class RoomLifetimeChecks
             Console.WriteLine("PASS: " + label);
         }
         var clock = new ManualClock();
+        await CheckUnusedPackagesAsync(clock, Check);
         var lobby = new RecordingHub<LobbyHub>();
         var packages = new PackageStore();
         using var package = new MemoryStream();
@@ -127,6 +128,42 @@ internal static class RoomLifetimeChecks
         Check(deleted >= 0 && !events.Skip(deleted + 1).Any(e => e.Method == "GameChanged" && e.Args[0] is SelfHost.GameInfo info && info.GameID == delayed.Id),
             "A late GameChanged cannot restore an expired room in the lobby");
         Console.WriteLine("ALL ROOM LIFETIME CHECKS PASSED");
+    }
+
+    private static async Task CheckUnusedPackagesAsync(ManualClock clock, Action<bool, string> check)
+    {
+        var store = new PackageStore();
+        async Task<string> Upload()
+        {
+            using var package = new MemoryStream();
+            using (var zip = new ZipArchive(package, ZipArchiveMode.Create, true))
+            {
+                using (var writer = new StreamWriter(zip.CreateEntry("content.xml").Open()))
+                    writer.Write("<package name=\"P\" version=\"4\" xmlns=\"http://vladimirkhil.com/siq\"><rounds>" +
+                        "<round name=\"R\" type=\"standart\"><themes /></round></rounds></package>");
+                using var image = zip.CreateEntry("Images/a.png").Open();
+                image.WriteByte(1);
+            }
+            package.Position = 0;
+            return await store.UploadAsync(package, default);
+        }
+        var timeout = GameRegistry.UnusedPackageTimeout;
+        var used = await Upload();
+        var unused = await Upload();
+        check(store.ReadMedia(used, "Images/a.png") is not null && store.ReadMedia(unused, "Images/a.png") is not null, "Uploaded media can be read");
+        var rooms = new HashSet<string> { used };
+        check(store.RemoveUnused(rooms, timeout, clock) == 0, "A new package is kept");
+        clock.Advance(timeout - TimeSpan.FromSeconds(1));
+        check(store.RemoveUnused(rooms, timeout, clock) == 0, "An unused package is kept before the timeout");
+        clock.Advance(TimeSpan.FromSeconds(1));
+        check(store.RemoveUnused(rooms, timeout, clock) == 1 && store.ReadMedia(unused, "Images/a.png") is null, "An unused package is removed with its media");
+        check(store.ReadMedia(used, "Images/a.png") is not null, "A package of an open room is kept");
+        check(store.RemoveUnused(new HashSet<string>(), timeout, clock) == 0, "The timeout starts when the last room closes");
+        for (var index = 0; index < 31; index++) await Upload();
+        store.RemoveUnused(new HashSet<string>(), timeout, clock);
+        clock.Advance(timeout);
+        store.RemoveUnused(new HashSet<string>(), timeout, clock);
+        check(await Upload() is { Length: > 0 }, "Removed packages free the package limit");
     }
 
     private sealed class ManualClock : TimeProvider

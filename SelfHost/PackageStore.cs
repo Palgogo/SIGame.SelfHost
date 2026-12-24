@@ -13,6 +13,7 @@ public sealed class PackageStore
     public const long MaxUnpackedBytes = 4L * 1024 * 1024 * 1024;
     private readonly ConcurrentDictionary<string, byte[]> packages = new();
     private readonly ConcurrentDictionary<(string Id, string Path), Lazy<byte[]?>> media = new();
+    private readonly Dictionary<string, long> unusedSince = new();
 
     public async Task<string> UploadAsync(Stream source, CancellationToken cancellation)
     {
@@ -50,6 +51,22 @@ public sealed class PackageStore
             $"{publicUri.TrimEnd('/')}/media/{id}/");
         try { return SIDocument.Load(container); }
         catch { container.Dispose(); throw; }
+    }
+
+    /// <summary>Forgets packages that no room has used for the given time. Not thread-safe: called under the room creation lock.</summary>
+    public int RemoveUnused(IReadOnlySet<string> inUse, TimeSpan timeout, TimeProvider clock)
+    {
+        var removed = 0;
+        foreach (var id in packages.Keys)
+        {
+            if (inUse.Contains(id)) { unusedSince.Remove(id); continue; }
+            if (unusedSince.TryAdd(id, clock.GetTimestamp()) || clock.GetElapsedTime(unusedSince[id]) < timeout) continue;
+            packages.TryRemove(id, out _);
+            unusedSince.Remove(id);
+            foreach (var key in media.Keys.Where(key => key.Id == id)) media.TryRemove(key, out _);
+            removed++;
+        }
+        return removed;
     }
 
     public byte[]? ReadMedia(string id, string path)

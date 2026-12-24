@@ -30,6 +30,7 @@ public sealed class GameRoom : IAsyncDisposable
     public bool IsPrivate { get; }
     public string HostName { get; }
     public string Password { get; }
+    public string PackageId { get; }
     public GameInfo Info => info;
 
     public GameRoom(int id, int pin, string publicUri, string packageId, SIDocument document,
@@ -40,6 +41,7 @@ public sealed class GameRoom : IAsyncDisposable
         IsPrivate = request.RoomSettings.IsPrivate;
         HostName = request.RoomSettings.HostName;
         Password = request.RoomSettings.Password;
+        PackageId = packageId;
         this.document = document;
         this.hostHub = hostHub;
         this.lobbyHub = lobbyHub;
