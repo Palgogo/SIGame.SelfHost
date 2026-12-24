@@ -109,7 +109,8 @@ export function Room(props: RoomProps): JSX.Element {
 		returnToLobby: state.ui.navigation.returnToLobby,
 	}), shallowEqual);
 
-	const { floatingControls, backgroundImageKey } = useAppSelector((state) => ({
+	const { floatingControls, backgroundImageKey, fullScreen } = useAppSelector((state) => ({
+		fullScreen: state.settings.fullScreen,
 		floatingControls: state.settings.floatingControls,
 		backgroundImageKey: state.settings.theme.room.backgroundImageKey,
 	}), shallowEqual);
@@ -166,6 +167,9 @@ export function Room(props: RoomProps): JSX.Element {
 
 	const isHost = myName === hostName;
 
+	// A full screen viewer is the shared board: only the table, players and showman are shown
+	const isBoard = fullScreen && isScreenWide && role === Role.Viewer;
+
 	let img: JSX.Element | null = null;
 
 	if (backgroundImageKey) {
@@ -179,7 +183,7 @@ export function Room(props: RoomProps): JSX.Element {
 	return (
 		<section className={`gameMain ${deepMode ? 'deepMode' : ''}`}>
 			{img}
-			<div className={`game__tableArea ${deepMode && isScreenWide && !isHost ? 'noSidePanel' : ''}`}>
+			<div className={`game__tableArea ${isBoard || (deepMode && isScreenWide && !isHost) ? 'noSidePanel' : ''}`}>
 				<div className={`gameMainView ${isScreenWide && !deepMode ? 'reversed' : ''}`}>
 					{!deepMode && <PlayersView />}
 
@@ -189,7 +193,7 @@ export function Room(props: RoomProps): JSX.Element {
 								<GameState />
 								<RoundProgress />
 
-								<div className="donateLink">
+								{!isBoard && <div className="donateLink">
 									<Link
 										href='https://vladimirkhil.com/donate'
 										target='_blank'
@@ -199,7 +203,7 @@ export function Room(props: RoomProps): JSX.Element {
 									>
 										<span className="donateHeart">❤</span> {localization.donateServersHosting}
 									</Link>
-								</div>
+								</div>}
 							</div>
 
 							<ShowmanReplicView />
@@ -235,7 +239,7 @@ export function Room(props: RoomProps): JSX.Element {
 				</div>
 			</div>
 
-			{(!deepMode || isHost || !isScreenWide) && (
+			{!isBoard && (!deepMode || isHost || !isScreenWide) && (
 				<div className={`game__mainArea ${floatingControls && isScreenWide ? 'floatable' : ''} ${deepMode ? 'deepMode' : ''}`}>
 					{isScreenWide ? <GameChatView /> : null}
 					<SideControlPanel />
