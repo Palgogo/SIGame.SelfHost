@@ -33,6 +33,9 @@ const PlayersView: React.FC<PlayersViewProps> = (props) => {
 	const appDispatch = useAppDispatch();
 	const name = useAppSelector(state => state.room2.name);
 	const questionType = useAppSelector(state => state.room.stage.questionType);
+	const isGameStarted = useAppSelector(state => state.room2.stage.isGameStarted);
+	const areSumsEditable = useAppSelector(state => state.room2.areSumsEditable);
+	const playersViewMode = useAppSelector(state => state.settings.playersViewMode);
 	const listRef = React.useRef<HTMLUListElement>(null);
 
 	const onPlayerSelected = (index: number) => {
@@ -73,8 +76,17 @@ const PlayersView: React.FC<PlayersViewProps> = (props) => {
 			onSumChanged={(sum) => onSumChanged(index, sum)} />;
 	};
 
-	return !props.isVisible ? null : (
-		<div className={`playersPanel ${isLarge ? 'large' : ''}`}>
+	// Seats are taken before the start and sums are edited in the large view.
+	// A hidden panel comes back while a player has to be chosen.
+	const canSelectPlayer = props.players.some(p => p.canBeSelected);
+	let viewMode = !isGameStarted || areSumsEditable ? 'full' : playersViewMode;
+
+	if (viewMode === 'hidden' && canSelectPlayer) {
+		viewMode = 'compact';
+	}
+
+	return !props.isVisible || viewMode === 'hidden' ? null : (
+		<div className={`playersPanel ${isLarge ? 'large' : ''} ${viewMode}`}>
 			<ul className="gamePlayers" ref={listRef}>
 				{props.players.map(renderPlayer)}
 			</ul>

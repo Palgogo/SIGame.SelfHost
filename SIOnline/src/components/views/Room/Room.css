@@ -244,3 +244,109 @@
         flex: 0 0 370px;
     }
 }
+
+/* Phone: the showman line gives its spare height to the table */
+@media screen and (max-width: 1099px) {
+    .gameMain.smallPlayers .showmanProgressArea {
+        flex-basis: 52px;
+    }
+}
+
+/* Shared board: the showman column becomes a thin line above the table */
+@media screen and (min-width: 1100px) {
+    .gameMain.boardView .showmanTableArea {
+        flex-direction: column !important;
+    }
+
+    .gameMain.boardView .showmanProgressArea {
+        flex: 0 0 64px;
+        width: 100%;
+        height: auto;
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        padding: 0 12px;
+    }
+
+    .gameMain.boardView .progressArea {
+        flex: 0 0 420px;
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .gameMain.boardView .progressArea > div {
+        flex: 1;
+        margin: 0;
+        width: auto;
+        min-width: 0;
+    }
+
+    .gameMain.boardView .showmanArea {
+        flex: 1;
+        width: auto;
+        height: 52px;
+        margin: 0;
+        flex-direction: row !important;
+    }
+
+    .gameMain.boardView .showmanInfo {
+        flex: 0 0 auto;
+        margin: 0;
+        padding: 0 20px;
+        border: 0;
+    }
+
+    .gameMain.boardView .showmanArea:not(.playerReplicMode) .showmanInfo,
+    .gameMain.boardView .showmanAvatar,
+    .gameMain.boardView .editTableMenu {
+        display: none !important;
+    }
+
+    .gameMain.boardView .tableArea {
+        width: 100%;
+    }
+
+    .boardView .playersViewButton {
+        flex: 0 0 44px;
+        height: 44px;
+        padding: 10px;
+        border: 0;
+        background: transparent;
+        color: #FFFFFF;
+        opacity: 0.5;
+        cursor: pointer;
+    }
+
+    .boardView .playersViewButton:hover,
+    .boardView .playersViewButton:focus-visible {
+        opacity: 1;
+    }
+}
+
+@media screen and (min-width: 1100px) {
+    .gameMain.boardView .showmanReplic {
+        padding: 2px 12px;
+    }
+}
+
+/* Phone on its side: small players are a strip on top, the table keeps the full width */
+@media screen and (min-width: 601px) and (max-width: 1099px) and (max-height: 599px) {
+    .gameMain.smallPlayers .gameMainView {
+        flex-direction: column;
+    }
+
+    .gameMain.smallPlayers .showmanTableArea {
+        height: auto;
+        min-height: 0;
+    }
+
+    .gameMain.smallPlayers .showmanProgressArea {
+        flex-basis: 36px;
+    }
+
+    .gameMain.smallPlayers .tableCaption {
+        flex-basis: 28px;
+        font-size: 16px;
+    }
+}

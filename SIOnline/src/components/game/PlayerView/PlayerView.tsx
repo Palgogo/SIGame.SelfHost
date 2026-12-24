@@ -204,7 +204,7 @@ export function PlayerView(props: PlayerViewProps): JSX.Element {
 		moveReplic();
 	}, [props.windowHeight, props.windowWidth]);
 
-	const answerOverlay = player.answer ? (
+	const answerOverlay = player.answer && player.answer !== '-' ? (
 		<div className="playerAnswerOverlay">
 			<AutoSizedText
 				maxFontSize={32}

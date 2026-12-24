@@ -36,6 +36,7 @@ import { analytics } from '../../../Index';
 import { logEvent } from 'firebase/analytics';
 
 import './Room.css';
+import PlayersViewButton from '../../game/PlayersViewButton/PlayersViewButton';
 import closeSvg from '../../../../assets/images/close.svg';
 
 /**
@@ -109,14 +110,16 @@ export function Room(props: RoomProps): JSX.Element {
 		returnToLobby: state.ui.navigation.returnToLobby,
 	}), shallowEqual);
 
-	const { floatingControls, backgroundImageKey, fullScreen } = useAppSelector((state) => ({
+	const { floatingControls, backgroundImageKey, fullScreen, playersViewMode } = useAppSelector((state) => ({
 		fullScreen: state.settings.fullScreen,
+		playersViewMode: state.settings.playersViewMode,
 		floatingControls: state.settings.floatingControls,
 		backgroundImageKey: state.settings.theme.room.backgroundImageKey,
 	}), shallowEqual);
 
 	const {
 		kicked,
+		isGameStarted,
 		chatIsVisible,
 		decisionType,
 		validationQueueLength,
@@ -128,6 +131,7 @@ export function Room(props: RoomProps): JSX.Element {
 		myName,
 	} = useAppSelector((state) => ({
 		kicked: state.room2.kicked,
+		isGameStarted: state.room2.stage.isGameStarted,
 		chatIsVisible: state.room2.chat.isVisible,
 		decisionType: state.room2.stage.decisionType,
 		validationQueueLength: state.room2.validation.queue.length,
@@ -181,7 +185,7 @@ export function Room(props: RoomProps): JSX.Element {
 	}
 
 	return (
-		<section className={`gameMain ${deepMode ? 'deepMode' : ''}`}>
+		<section className={`gameMain ${deepMode ? 'deepMode' : ''} ${isBoard && isGameStarted ? 'boardView' : ''} ${isGameStarted && playersViewMode !== 'full' ? 'smallPlayers' : ''}`}>
 			{img}
 			<div className={`game__tableArea ${isBoard || (deepMode && isScreenWide && !isHost) ? 'noSidePanel' : ''}`}>
 				<div className={`gameMainView ${isScreenWide && !deepMode ? 'reversed' : ''}`}>
@@ -192,6 +196,7 @@ export function Room(props: RoomProps): JSX.Element {
 							<div className='progressArea'>
 								<GameState />
 								<RoundProgress />
+								{isBoard && isGameStarted ? <PlayersViewButton /> : null}
 
 								{!isBoard && <div className="donateLink">
 									<Link

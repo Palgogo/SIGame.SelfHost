@@ -1,5 +1,8 @@
 const gameLocalization = {
 	en: {
+		playersFull: 'Players: large',
+		playersCompact: 'Players: small',
+		playersHidden: 'Players: hidden',
 		addTable: 'Add table',
 		appellationMark: 'Appellation requested',
 		changeSums: 'Change sums',
@@ -108,6 +111,9 @@ const gameLocalization = {
 		quiz: 'Quiz',
 	},
 	ru: {
+		playersFull: 'Игроки: крупно',
+		playersCompact: 'Игроки: мелко',
+		playersHidden: 'Игроки: скрыты',
 		addTable: 'Добавить стол',
 		appellationMark: 'Запрошена апелляция',
 		changeSums: 'Изменить суммы',
@@ -216,6 +222,9 @@ const gameLocalization = {
 		includeFinalRound: 'Включить финальный раунд',
 	},
 	sr: {
+		playersFull: 'Igrači: veliko',
+		playersCompact: 'Igrači: malo',
+		playersHidden: 'Igrači: sakriveni',
 		addTable: 'Dodati sto',
 		appellationMark: 'Zatražena žalba',
 		changeSums: 'Promeniti sume',
@@ -321,6 +330,9 @@ const gameLocalization = {
 		quiz: 'Kviz',
 	},
 	uz: {
+		playersFull: 'O‘yinchilar: katta',
+		playersCompact: 'O‘yinchilar: kichik',
+		playersHidden: 'O‘yinchilar: yashirin',
 		addTable: 'Stol qo‘shish',
 		appellationMark: 'Apellyatsiya yuborildi',
 		changeSums: 'Summalarni o‘zgartirish',
@@ -426,6 +438,9 @@ const gameLocalization = {
 		quiz: 'Kviz',
 	},
 	es: {
+		playersFull: 'Jugadores: grande',
+		playersCompact: 'Jugadores: pequeño',
+		playersHidden: 'Jugadores: ocultos',
 		addTable: 'Añadir tabla',
 		appellationMark: 'Apelación solicitada',
 		changeSums: 'Cambiar sumas',

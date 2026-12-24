@@ -32,6 +32,7 @@ import sumsImg from '../../../../assets/images/sums.png';
 import activePlayerImg from '../../../../assets/images/active_player.png';
 import { navigate } from '../../../utils/Navigator';
 import Path from '../../../model/enums/Path';
+import PlayersViewButton from '../PlayersViewButton/PlayersViewButton';
 
 interface SideControlPanelProps {
 	isConnected: boolean;
@@ -216,6 +217,8 @@ export function SideControlPanel(props: SideControlPanelProps): JSX.Element {
 							<span>💬</span>
 						</button>
 					)}
+
+					{!deepMode && isGameStarted ? <PlayersViewButton /> : null}
 
 					{props.isHost ? (
 						<button

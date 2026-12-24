@@ -302,3 +302,57 @@
 		background: rgba(255, 255, 255, 0.4);
 	}
 }
+
+// Questions are what is pressed and read, so they get most of the row
+#table .roundTable:not(.hexagonal) {
+	.themeHeader {
+		flex-basis: 26%;
+	}
+
+	.roundTableCell.questHeader div {
+		padding: 4cqh 4cqw;
+	}
+
+	.questHeader.active {
+		background: rgba(255, 255, 255, 0.14);
+		border-color: rgba(255, 255, 255, 0.3);
+	}
+}
+
+// Portrait phone: the theme is a caption above a full width row of questions
+@media screen and (max-width: 1099px) and (orientation: portrait) {
+	#table .roundTable:not(.hexagonal) {
+		.roundTableRow {
+			display: grid;
+			grid-template-columns: repeat(var(--portrait-cols, 5), minmax(0, 1fr));
+			grid-template-rows: clamp(22px, 4.5vh, 40px);
+			grid-auto-rows: minmax(0, 1fr);
+			align-items: stretch;
+			padding: 3px 2px;
+		}
+
+		.roundTableCell {
+			height: auto;
+			min-height: 0;
+			margin: 1px 2px;
+		}
+
+		.themeHeader {
+			grid-column: 1 / -1;
+			background: none;
+			border: 0;
+		}
+
+		.themeHeader div {
+			padding: 0 4px;
+		}
+
+		.questHeader {
+			border-radius: 8px;
+		}
+
+		.roundTableCell.questHeader div {
+			padding: 2px;
+		}
+	}
+}

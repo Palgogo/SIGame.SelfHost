@@ -82,12 +82,15 @@ export function RoundTable(props: RoundTableProps) {
 		appDispatch(selectQuestion({ themeIndex, questionIndex }));
 	};
 
+	const columnCount = Math.max(1, ...props.roundInfo.map(t => t.questions.length));
+
+	// On a portrait phone long rows are split in two while there is enough height, so buttons stay wide
+	const portraitColumnCount = columnCount > 5 && props.roundInfo.length <= 4 ? Math.ceil(columnCount / 2) : columnCount;
+
 	return (
 		<div
 			className={`roundTable ${props.isSelectable ? 'selectable' : ''} ${props.isHexagonal ? 'hexagonal' : ''}`}
-			style={props.isHexagonal
-				? { '--hex-cols': Math.max(1, ...props.roundInfo.map(t => t.questions.length)) } as React.CSSProperties
-				: undefined}>
+			style={{ '--hex-cols': columnCount, '--portrait-cols': portraitColumnCount } as React.CSSProperties}>
 			{props.roundInfo.map((themeInfo, themeIndex) => {
 				const className = themeIndex % 2 === 0 ? 'right' : 'left';
 				const hasQuestions = themeInfo.questions.some(q => q > -1);

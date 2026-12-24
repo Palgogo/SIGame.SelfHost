@@ -5,6 +5,7 @@ import Sex from '../client/models/enums/Sex';
 import ButtonPressMode from '../model/ButtonPressMode';
 import TimeSettings from '../model/TimeSettings';
 import ThemeSettings, { DefaultHighlightedTextColor } from '../model/ThemeSettings';
+import PlayersViewMode from '../model/PlayersViewMode';
 import PenaltyType from '../model/enums/PenaltyType';
 
 export interface SettingsState {
@@ -13,6 +14,7 @@ export interface SettingsState {
 	appSound: boolean;
 	mainMenuSound: boolean;
 	floatingControls: boolean;
+	playersViewMode: PlayersViewMode;
 	fullScreen: boolean;
 	sex: Sex;
 	avatarKey: string | null;
@@ -41,6 +43,7 @@ const initialState: SettingsState = {
 	appSound: false,
 	mainMenuSound: false,
 	floatingControls: false,
+	playersViewMode: 'compact',
 	fullScreen: false,
 	sex: Sex.Male,
 	avatarKey: null,
@@ -169,6 +172,9 @@ export const settingsSlice = createSlice({
 		setFloatingControls: (state: SettingsState, action: PayloadAction<boolean>) => {
 			state.floatingControls = action.payload;
 		},
+		setPlayersViewMode: (state: SettingsState, action: PayloadAction<PlayersViewMode>) => {
+			state.playersViewMode = action.payload;
+		},
 		setFullScreen: (state: SettingsState, action: PayloadAction<boolean>) => {
 			state.fullScreen = action.payload;
 		},
@@ -248,6 +254,7 @@ export const settingsSlice = createSlice({
 			state.appSound = initialState.appSound;
 			state.mainMenuSound = initialState.mainMenuSound;
 			state.floatingControls = initialState.floatingControls;
+			state.playersViewMode = initialState.playersViewMode;
 			state.fullScreen = initialState.fullScreen;
 			state.sex = initialState.sex;
 			state.avatarKey = initialState.avatarKey;
@@ -318,6 +325,7 @@ export const {
 	setOralPlayersActions,
 	setAllowEveryoneToPlayHiddenStakes,
 	setFloatingControls,
+	setPlayersViewMode,
 	setFullScreen,
 	setAttachContentToTable,
 	setShowVideoAvatars,
