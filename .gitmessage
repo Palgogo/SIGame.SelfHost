@@ -1,0 +1,12 @@
+
+
+# Subject above: what changes, in the imperative, up to 72 characters.
+#
+# Why:      the problem, how it was noticed, numbers if there are any
+# What:     the approach, not a list of files
+# Result:   what was measured or checked, and what was not
+# Cost:     drawbacks and new limits
+# Alternatives not taken: and the reason
+#
+# Area: server | client | engine | docs, then a topic such as memory or table
+# Branch: 
