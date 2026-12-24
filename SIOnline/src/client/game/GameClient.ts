@@ -76,6 +76,10 @@ export default class GameClient implements IGameClient {
 		return this.gameServerClient.msgAsync(Messages.MediaLoaded);
 	}
 
+	mediaReady(holdId: string): Promise<boolean> {
+		return this.gameServerClient.msgAsync(Messages.MediaReady, holdId);
+	}
+
 	mediaPreloadProgress(progress: number): Promise<boolean> {
 		return this.gameServerClient.msgAsync(Messages.MediaPreloadProgress, progress);
 	}

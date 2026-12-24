@@ -45,6 +45,8 @@ import {
 	questionReset,
 	removeTheme,
 	resumeLoadTimer,
+	mediaHeld,
+	mediaReleased,
 	resumeMedia,
 	rightOption,
 	setAnswerView,
@@ -1210,6 +1212,14 @@ export default class ClientController implements IClientController {
 		}
 
 		this.appDispatch(isReadyChanged({ personIndex, isReady }));
+	}
+
+	onMediaHold(holdId: string) {
+		this.appDispatch(mediaHeld(holdId));
+	}
+
+	onMediaStart(holdId: string) {
+		this.appDispatch(mediaReleased(holdId));
 	}
 
 	onResumeMedia() {

@@ -479,6 +479,20 @@ const viewerHandler = (controller: ClientController, args: string[]) => {
 			controller.onMediaLoaded(args[1]);
 			break;
 
+		case GameMessages.MediaHold:
+			if (args.length > 1) {
+				controller.onMediaHold(args[1]);
+			}
+
+			break;
+
+		case GameMessages.MediaStart:
+			if (args.length > 1) {
+				controller.onMediaStart(args[1]);
+			}
+
+			break;
+
 		case GameMessages.MediaPreloaded:
 			if (args.length < 2) {
 				break;

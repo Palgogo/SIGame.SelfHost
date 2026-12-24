@@ -22,6 +22,7 @@ public sealed class GameRoom : IAsyncDisposable
     private readonly SemaphoreSlim notifications = new(1);
     private readonly Dictionary<string, Client> clients = new();
     private readonly TimeProvider clock;
+    private readonly VideoSync videoSync;
     private long? emptySince;
     private volatile GameInfo info;
     private bool disposed;
@@ -48,6 +49,7 @@ public sealed class GameRoom : IAsyncDisposable
         this.clock = clock;
         emptySince = clock.GetTimestamp();
         logger = logs.CreateLogger<GameRoom>();
+        videoSync = new(text => hostHub.Clients.Group($"game:{id}").SendAsync("Receive", new OutgoingMessage(text, true, "@")), clock);
         node.Error += (error, warning) => logger.LogError(error, "Engine node error in game {Id}", Id);
         var rules = string.Join(", ", new[] { request.RulesSettings.FalseStart ? "FalseStart" : null,
             request.RulesSettings.Oral ? "Oral" : null }.Where(rule => rule is not null));
@@ -109,8 +111,7 @@ public sealed class GameRoom : IAsyncDisposable
                 return existing.Name == request.UserName ? "Success" : "NameIsOccupied";
             if (node.Contains(request.UserName)) return "NameIsOccupied";
             var client = new Client(request.UserName);
-            client.MessageReceived += message => new ValueTask(hostHub.Clients.Client(connectionId)
-                .SendAsync("Receive", new OutgoingMessage(message.Text, message.IsSystem, message.Sender)));
+            client.MessageReceived += message => new ValueTask(DeliverAsync(connectionId, message));
             client.ConnectTo(node);
             var result = await game.AuthenticateAsync(request.UserName, request.Sex == "Male", role, password);
             if (result != AuthenticationResult.Ok)
@@ -119,11 +120,20 @@ public sealed class GameRoom : IAsyncDisposable
                 return result.ToString();
             }
             clients.Add(connectionId, client);
+            videoSync.Join(connectionId);
             emptySince = null;
             await hostHub.Groups.AddToGroupAsync(connectionId, $"game:{Id}");
             return "Success";
         }
         finally { membership.Release(); }
+    }
+
+    private async Task DeliverAsync(string connectionId, SIData.Message message)
+    {
+        var receiver = hostHub.Clients.Client(connectionId);
+        if (message.IsSystem && videoSync.BeforeDelivery(connectionId, message.Text) is { } hold)
+            await receiver.SendAsync("Receive", new OutgoingMessage(hold, true, "@"));
+        await receiver.SendAsync("Receive", new OutgoingMessage(message.Text, message.IsSystem, message.Sender));
     }
 
     // Reject engine-internal messages, including legacy CONNECT/DISCONNECT impersonation.
@@ -151,6 +161,11 @@ public sealed class GameRoom : IAsyncDisposable
                     .SendAsync("Receive", new OutgoingMessage(message.Text, false, client.Name));
                 return;
             }
+            if (message.Text.StartsWith("MEDIA_READY\n", StringComparison.Ordinal))
+            {
+                await videoSync.MarkReadyAsync(connectionId, message.Text["MEDIA_READY\n".Length..]);
+                return;
+            }
             if (message.IsSystem && !Commands.Contains(message.Text.Split('\n')[0])) throw new HubException("Unsupported command");
             // Identity is bound to the connection; never trust the supplied Sender.
             client.SendMessage(message.Text, message.IsSystem, message.Receiver);
@@ -166,6 +181,7 @@ public sealed class GameRoom : IAsyncDisposable
             if (!clients.Remove(connectionId, out var client)) return;
             if (clients.Count == 0) emptySince = clock.GetTimestamp();
             node.DeleteClient(client.Name);
+            await videoSync.LeaveAsync(connectionId);
             await game.OnMessageReceivedAsync(new SIData.Message($"DISCONNECT\n{client.Name}\n+", "@", "@"));
             await hostHub.Groups.RemoveFromGroupAsync(connectionId, $"game:{Id}");
         }

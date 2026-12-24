@@ -38,6 +38,9 @@ const enum Messages {
 	/** Notifies that media has been successfully loaded. */
 	MediaLoaded = 'MEDIALOADED',
 
+	/** Notifies that a held video can be played without a delay. */
+	MediaReady = 'MEDIA_READY',
+
 	/** Notifies about media preload progress. */
 	MediaPreloadProgress = 'MEDIA_PRELOAD_PROGRESS',
 

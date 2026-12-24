@@ -186,6 +186,10 @@ export default class DemoGameClient implements IGameClient {
 		throw new Error('Method not implemented.');
 	}
 
+	mediaReady(holdId: string): Promise<boolean> {
+		throw new Error('Method not implemented.');
+	}
+
 	mediaPreloadProgress(progress: number): Promise<boolean> {
 		throw new Error('Method not implemented.');
 	}

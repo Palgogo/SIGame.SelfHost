@@ -18,6 +18,8 @@ internal static class RoomLifetimeChecks
         }
         var clock = new ManualClock();
         await CheckUnusedPackagesAsync(clock, Check);
+        await CheckPartialUploadAsync(Check);
+        await CheckVideoSyncAsync(Check);
         var lobby = new RecordingHub<LobbyHub>();
         var packages = new PackageStore();
         using var package = new MemoryStream();
@@ -128,6 +130,73 @@ internal static class RoomLifetimeChecks
         Check(deleted >= 0 && !events.Skip(deleted + 1).Any(e => e.Method == "GameChanged" && e.Args[0] is SelfHost.GameInfo info && info.GameID == delayed.Id),
             "A late GameChanged cannot restore an expired room in the lobby");
         Console.WriteLine("ALL ROOM LIFETIME CHECKS PASSED");
+    }
+
+    private static async Task CheckPartialUploadAsync(Action<bool, string> check)
+    {
+        using var package = new MemoryStream();
+        using (var zip = new ZipArchive(package, ZipArchiveMode.Create, true))
+        using (var writer = new StreamWriter(zip.CreateEntry("content.xml").Open()))
+            writer.Write("<package name=\"P\" version=\"4\" xmlns=\"http://vladimirkhil.com/siq\"><rounds>" +
+                "<round name=\"R\" type=\"standart\"><themes /></round></rounds></package>");
+        var bytes = package.ToArray();
+        var store = new PackageStore();
+        async Task<bool> Fails(Func<Task> action)
+        {
+            try { await action(); return false; }
+            catch (InvalidDataException) { return true; }
+        }
+        var id = store.StartUpload(bytes.Length);
+        await store.AppendAsync(id, 0, new MemoryStream(bytes, 0, 100), default);
+        check(await Fails(() => store.AppendAsync(id, 150, new MemoryStream(bytes, 150, 10), default)), "A gap between parts is rejected");
+        check(await Fails(() => Task.Run(() => store.FinishUpload(id))), "An incomplete upload is rejected");
+        await store.AppendAsync(id, 0, new MemoryStream(bytes, 0, 100), default);
+        await store.AppendAsync(id, 100, new MemoryStream(bytes, 100, bytes.Length - 100), default);
+        check(await Fails(() => store.AppendAsync(id, bytes.Length, new MemoryStream(new byte[1]), default)), "Extra data is rejected");
+        using (var document = store.Open(store.FinishUpload(id), "http://localhost/"))
+            check(document.Package.Rounds.Count == 1, "A package uploaded in parts opens, also after a repeated part");
+        check(await Fails(() => Task.Run(() => store.StartUpload(PackageStore.MaxBytes + 1))), "An oversized upload is rejected at once");
+        store.StartUpload(10);
+        store.StartUpload(10);
+        check(await Fails(() => Task.Run(() => store.StartUpload(10))), "Only two uploads at the same time");
+    }
+
+    private static async Task CheckVideoSyncAsync(Action<bool, string> check)
+    {
+        const string video = "CONTENT2\nscreen\n0\n\nvideo\n\nhttp://localhost/media/x/Video/a.mp4";
+        var sent = new ConcurrentQueue<string>();
+        VideoSync Create(TimeSpan? wait = null)
+        {
+            sent.Clear();
+            var sync = new VideoSync(text => { sent.Enqueue(text); return Task.CompletedTask; }, TimeProvider.System, wait);
+            sync.Join("tv");
+            sync.Join("phone");
+            return sync;
+        }
+        var sync = Create();
+        check(sync.BeforeDelivery("tv", "CONTENT2\nscreen\n0\n\nimage\n\nhttp://localhost/a.png") is null, "An image is not held");
+        check(sync.BeforeDelivery("tv", video) == "MEDIA_HOLD\n1", "A video is held");
+        await sync.MarkReadyAsync("tv", "1");
+        check(sent.IsEmpty, "The first ready screen waits for one that has not got the video yet");
+        check(sync.BeforeDelivery("phone", video) == "MEDIA_HOLD\n1", "All screens hold the same video");
+        await sync.MarkReadyAsync("phone", "1");
+        await sync.MarkReadyAsync("phone", "1");
+        check(sent.SequenceEqual(["MEDIA_START\n1"]), "The video starts once when all screens are ready");
+        sync.Join("late");
+        check(sync.BeforeDelivery("late", video) is null, "Somebody who joined later watches at once");
+        check(sync.BeforeDelivery("tv", video) == "MEDIA_HOLD\n2", "The same video can be shown again");
+        await sync.MarkReadyAsync("tv", "1");
+        await sync.MarkReadyAsync("tv", "2");
+        await sync.LeaveAsync("late");
+        check(sent.Count == 1, "An answer to an earlier video does not count");
+        await sync.LeaveAsync("phone");
+        check(sent.Last() == "MEDIA_START\n2", "A closed screen does not hold the others");
+
+        sync = Create(TimeSpan.FromMilliseconds(200));
+        sync.BeforeDelivery("tv", video);
+        await sync.MarkReadyAsync("tv", "1");
+        await Task.Delay(1000);
+        check(sent.SequenceEqual(["MEDIA_START\n1"]), "A slow screen is not waited for longer than the limit");
     }
 
     private static async Task CheckUnusedPackagesAsync(ManualClock clock, Action<bool, string> check)

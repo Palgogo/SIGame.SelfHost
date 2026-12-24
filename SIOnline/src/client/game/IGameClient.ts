@@ -32,6 +32,9 @@ export default interface IGameClient {
 	/** Notifies that the client has loaded the media. */
 	mediaLoaded(): Promise<boolean>;
 
+	/** Notifies that a held video can be played without a delay. */
+	mediaReady(holdId: string): Promise<boolean>;
+
 	/** Notifies about media preload progress. */
 	mediaPreloadProgress(progress: number): Promise<boolean>;
 

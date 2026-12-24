@@ -6,12 +6,17 @@ import getErrorMessage from '../../../utils/ErrorHelpers';
 import localization from '../../../model/resources/localization';
 import getExtension from '../../../utils/FileHelper';
 import { useAppDispatch } from '../../../state/hooks';
-import { onMediaEnded, onMediaLoaded } from '../../../state/serverActions';
+import { onMediaEnded, onMediaLoaded, onMediaReady } from '../../../state/serverActions';
+import { mediaReleased } from '../../../state/tableSlice';
+import prepareVideo from '../../../utils/prepareVideo';
 import { addOperationErrorMessage } from '../../../state/room2Slice';
 import { mediaTimeLeftChanged } from '../../../state/uiSlice';
 import MediaTimer from '../MediaTimer/MediaTimer';
 
 import './VideoContent.css';
+
+// Longer than the server waits: only for a lost start message
+const MAX_HOLD_MS = 25000;
 
 interface VideoContentProps {
 	soundVolume: number;
@@ -19,11 +24,13 @@ interface VideoContentProps {
 	isMediaStopped: boolean;
 	autoPlayEnabled: boolean;
 	isVisible: boolean;
+	holdId: string;
 }
 
 const mapStateToProps = (state: State) => ({
 	soundVolume: state.settings.soundVolume,
-	isMediaStopped: state.room2.stage.isGamePaused || state.table.isMediaStopped,
+	isMediaStopped: state.room2.stage.isGamePaused || state.table.isMediaStopped || state.table.mediaHoldId !== '',
+	holdId: state.table.mediaHoldId,
 	isVisible: state.ui.isVisible,
 });
 
@@ -33,6 +40,7 @@ export const VideoContent: React.FC<VideoContentProps> = ({
 	isMediaStopped,
 	autoPlayEnabled,
 	isVisible,
+	holdId,
 }) => {
 	const videoRef = useRef<HTMLVideoElement>(null);
 	const playPromiseRef = useRef<Promise<void> | null>(null);
@@ -61,10 +69,36 @@ export const VideoContent: React.FC<VideoContentProps> = ({
 		const video = videoRef.current;
 
 		if (video) {
-			playPromiseRef.current = video.play().catch((e) => operationError(getErrorMessage(e)));
 			video.muted = false;
+
+			playPromiseRef.current = video.play().catch((e) => {
+				if (e instanceof DOMException && e.name === 'NotAllowedError') {
+					// The browser forbids sound before a touch: a silent video is better than none
+					video.muted = true;
+					return video.play();
+				}
+
+				throw e;
+			}).catch((e) => operationError(getErrorMessage(e)));
 		}
 	}, [operationError]);
+
+	// The server asked to wait for the other screens
+	useEffect(() => {
+		const video = videoRef.current;
+
+		if (!video || holdId === '') {
+			return;
+		}
+
+		const cancel = prepareVideo(video, () => appDispatch(onMediaReady(holdId)));
+		const timeout = window.setTimeout(() => appDispatch(mediaReleased(holdId)), MAX_HOLD_MS);
+
+		return () => {
+			cancel();
+			window.clearTimeout(timeout);
+		};
+	}, [holdId, uri, appDispatch]);
 
 	// ComponentDidMount equivalent
 	useEffect(() => {
@@ -125,12 +159,12 @@ export const VideoContent: React.FC<VideoContentProps> = ({
 					video.pause();
 				}
 			} else if (!completedRef.current) {
-				playPromiseRef.current = video.play().catch((e) => operationError(getErrorMessage(e)));
+				play();
 			}
 		}
 
 		// Handle autoplay changes
-		if (autoPlayEnabled !== prevProps.autoPlayEnabled) {
+		if (autoPlayEnabled !== prevProps.autoPlayEnabled && !isMediaStopped && isVisible) {
 			play();
 		}
 
@@ -170,12 +204,15 @@ export const VideoContent: React.FC<VideoContentProps> = ({
 			<video
 				ref={videoRef}
 				autoPlay={!isMediaStopped && isVisible}
+				playsInline
 				onEnded={onVideoEnded}
 				onTimeUpdate={onTimeUpdate}
 				crossOrigin="anonymous"
 				onLoadedData={() => appDispatch(onMediaLoaded())}>
 				<source src={uri} />
 			</video>
+
+			{holdId === '' ? null : <div className='video-hold'>{localization.loading}…</div>}
 
 			<MediaTimer />
 		</div>

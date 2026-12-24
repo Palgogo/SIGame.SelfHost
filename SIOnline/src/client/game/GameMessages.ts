@@ -87,6 +87,12 @@ const enum GameMessages {
 	/** Notifies that the client has loaded the media. */
 	MediaLoaded = 'MEDIALOADED',
 
+	/** Self-hosted server: prepare the next video, but wait for MediaStart. */
+	MediaHold = 'MEDIA_HOLD',
+
+	/** Self-hosted server: all screens are ready, play the video. */
+	MediaStart = 'MEDIA_START',
+
 	MediaPreloaded = 'MEDIA_PRELOADED',
 
 	/** Notifies about media preload progress. */

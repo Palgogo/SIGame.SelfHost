@@ -264,6 +264,14 @@ export const onMediaLoaded = createAsyncThunk(
 	}
 );
 
+export const onMediaReady = createAsyncThunk(
+	'server/onMediaReady',
+	async (holdId: string, thunkAPI) => {
+		const dataContext = thunkAPI.extra as DataContext;
+		await dataContext.game.mediaReady(holdId);
+	}
+);
+
 export const onMediaEnded = createAsyncThunk(
 	'server/onMediaEnded',
 	async (arg: { contentType: string, contentValue: string }, thunkAPI) => {

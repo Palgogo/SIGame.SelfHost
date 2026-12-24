@@ -40,6 +40,9 @@ export interface TableState {
 	activeThemeIndex: number;
 	actionQuestionIndex: number;
 	isMediaStopped: boolean;
+
+	/** Video that waits for the other screens; empty if nothing waits. */
+	mediaHoldId: string;
 	content: ContentGroup[];
 	answerOptions: AnswerOption[];
 	prependText: string;
@@ -81,6 +84,7 @@ const initialState: TableState = {
 	activeThemeIndex: -1,
 	actionQuestionIndex: -1,
 	isMediaStopped: false,
+	mediaHoldId: '',
 	content: [],
 	answerOptions: [],
 	prependText: '',
@@ -239,6 +243,14 @@ export const tableSlice = createSlice({
 		},
 		isSelectableChanged: (state: TableState, action: PayloadAction<boolean>) => {
 			state.isSelectable = action.payload;
+		},
+		mediaHeld: (state: TableState, action: PayloadAction<string>) => {
+			state.mediaHoldId = action.payload;
+		},
+		mediaReleased: (state: TableState, action: PayloadAction<string>) => {
+			if (state.mediaHoldId === action.payload) {
+				state.mediaHoldId = '';
+			}
 		},
 		resumeMedia: (state: TableState) => {
 			state.isMediaStopped = false;
@@ -438,6 +450,8 @@ export const {
 	switchToContent,
 	canPressChanged,
 	isSelectableChanged,
+	mediaHeld,
+	mediaReleased,
 	resumeMedia,
 	captionChanged,
 	clearActiveState,
