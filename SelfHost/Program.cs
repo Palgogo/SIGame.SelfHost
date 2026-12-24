@@ -86,7 +86,8 @@ app.MapGet("/media/{packageId}/{**path}", (string packageId, string path, Packag
     var bytes = packages.ReadMedia(packageId, path);
     if (bytes is null) return Results.NotFound();
     new FileExtensionContentTypeProvider().TryGetContentType(path, out var mime);
-    return Results.File(bytes, mime ?? "application/octet-stream", enableRangeProcessing: true);
+    // A stream is sent in small chunks; a byte array would be buffered whole for every viewer.
+    return Results.File(new MemoryStream(bytes, writable: false), mime ?? "application/octet-stream", enableRangeProcessing: true);
 });
 app.MapHub<LobbyHub>("/sionline");
 app.MapHub<HostHub>("/sihost");
