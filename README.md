@@ -1,6 +1,34 @@
 ﻿# SIGame SelfHost
 
-> Это форк с крупной таблицей для телефона, чистым табло и меньшим расходом памяти. [Что изменено](docs/fork/README.ru.md).
+> Это форк [ReyRom/SIGame.SelfHost](https://github.com/ReyRom/SIGame.SelfHost) для домашней игры: компьютер показывает табло, ведущий управляет с телефона, интернет не нужен.
+> [Что изменено](docs/fork/README.ru.md) · [Скачать](https://github.com/Palgogo/SIGame.SelfHost/releases) · [Почему сервер занимал 7 ГБ](docs/fork/server-memory.ru.md)
+
+**Телефон ведущего:** начало раунда, проверка ответа, конец раунда
+
+![Телефон ведущего](docs/fork/img/phone.png)
+
+**Табло на проекторе**
+
+![Таблица вопросов на табло](docs/fork/img/board.png)
+
+![Вопрос с видео на табло](docs/fork/img/board-video.jpg)
+
+## Быстрый запуск на Linux
+
+Нужен Podman или Docker (`ENGINE=docker`).
+
+```sh
+podman build --format docker -t sigame-selfhost -f SelfHost/Dockerfile .
+scripts/home-server.sh phones      # телефоны в том же Wi-Fi, можно без интернета
+scripts/home-server.sh tailscale   # свои устройства через Tailscale, откуда угодно
+scripts/home-server.sh stop
+```
+
+Вместо сборки можно загрузить готовый образ из [Releases](https://github.com/Palgogo/SIGame.SelfHost/releases): `podman load -i sigame-selfhost-image.tar.gz`.
+
+1. На компьютере: «Игра онлайн», новая игра, пакет `.siq`, роль **«Зритель»**, в правилах включить **«Устная игра»**.
+2. На телефоне: открыть адрес или QR-код, войти в комнату, нажать **«Ведущий»**.
+3. На компьютере: ▶ и полный экран.
 
 Неофициальный сервер для игры со своим пакетом `.siq` в доверенной LAN или VPN.
 Сервер использует движок SI, предоставляет API v2 и хабы SignalR. Адаптированный веб-клиент включён в репозиторий; без его сборки доступна диагностическая страница `/probe`.
