@@ -48,7 +48,10 @@ JSON HTTP-полей — camelCase. Перечисления принимают�
 
 - `GET /health` → `{status: "ok", prototype: true}`.
 - `GET /api/si/servers/` → `[{uri, protocolVersion: 2}]`; это наша точка discovery, её путь выбирает конфигурация клиента.
-- `POST /api/local/packages` — **сырое содержимое .siq**, не multipart, до 512 MiB (до 2 GiB после распаковки); ответ `{packageId}`. Этот ID передаётся в `packageInfo.uri`.
+- `POST /api/local/packages` — **сырое содержимое .siq**, не multipart, до 1 GiB (до 4 GiB после распаковки); ответ `{packageId}`. Этот ID передаётся в `packageInfo.uri`.
+- Тот же пакет частями: `POST /api/local/uploads?size=N` → `{uploadId}`, затем `PUT /api/local/uploads/{uploadId}?offset=K` по порядку, затем `POST /api/local/uploads/{uploadId}/finish` → `{packageId}`. Часть можно повторить. Не больше двух загрузок сразу, брошенная удаляется через 10 минут.
+- Если задан `AccessPassword`, всё, кроме `/health`, `/media` и `/avatars`, требует cookie после `POST /login` (`password`, `next`); без неё ответ 401.
+- Общий старт видео: перед `CONTENT2` с видео сервер шлёт `MEDIA_HOLD\n{id}`, клиент отвечает `MEDIA_READY\n{id}`, затем все получают `MEDIA_START\n{id}`, не позже чем через 20 секунд.
 - `POST /api/local/avatars` — сырые PNG/JPEG до 1 MiB; ответ `{uri}`. Дедупликация по SHA-256, до 256 разных изображений в памяти.
 - `GET /avatars/{id}` — изображение с MIME по сигнатуре файла. Клиент повторно загружает сохранённую аватарку при подключении и передаёт её URI движку командой `AVATAR`.
 - `POST /api/local/games/{id}/pin`, тело `{password}` → `{pin}`. Не публикуется в списке комнат.

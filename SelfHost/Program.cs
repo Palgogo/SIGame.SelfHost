@@ -37,6 +37,7 @@ app.Use(async (context, next) =>
     }
     await next();
 });
+app.UseAccessPassword(publicUri);
 app.UseSIOnline();
 app.UseDefaultFiles();
 app.UseStaticFiles();
@@ -59,6 +60,20 @@ app.MapPost("/api/local/packages", async (HttpRequest request, PackageStore pack
     catch (Exception ex) when (ex is InvalidDataException or System.Xml.XmlException or ArgumentException or FormatException)
     { return Results.BadRequest(new { error = ex.Message }); }
 });
+// The same upload in parts, for a server behind a proxy that limits the size of a request.
+static IResult Package(Func<object> action)
+{
+    try { return Results.Ok(action()); }
+    catch (Exception ex) when (ex is InvalidDataException or System.Xml.XmlException or ArgumentException or FormatException)
+    { return Results.BadRequest(new { error = ex.Message }); }
+}
+app.MapPost("/api/local/uploads", (long size, PackageStore packages) => Package(() => new { uploadId = packages.StartUpload(size) }));
+app.MapPut("/api/local/uploads/{id}", async (string id, long offset, HttpRequest request, PackageStore packages, CancellationToken cancellation) =>
+{
+    try { await packages.AppendAsync(id, offset, request.Body, cancellation); return Results.NoContent(); }
+    catch (InvalidDataException ex) { return Results.BadRequest(new { error = ex.Message }); }
+});
+app.MapPost("/api/local/uploads/{id}/finish", (string id, PackageStore packages) => Package(() => new { packageId = packages.FinishUpload(id) }));
 app.MapPost("/api/local/avatars", async (HttpRequest request, AvatarStore avatars, CancellationToken cancellation) =>
 {
     if (request.ContentLength > AvatarStore.MaxBytes) return Results.BadRequest(new { error = "Avatar exceeds 1 MiB." });
@@ -81,11 +96,13 @@ app.MapPost("/api/v2/games", async (RunGameRequest2 request, GameRegistry games)
 app.MapPost("/api/local/games/{id:int}/pin", (int id, PinRequest request, GameRegistry games) =>
     games.Find(id) is { } game && request.Password == game.Password
         ? Results.Ok(new { pin = game.Pin }) : Results.NotFound());
-app.MapGet("/media/{packageId}/{**path}", (string packageId, string path, PackageStore packages) =>
+app.MapGet("/media/{packageId}/{**path}", (string packageId, string path, PackageStore packages, HttpResponse response) =>
 {
     var bytes = packages.ReadMedia(packageId, path);
     if (bytes is null) return Results.NotFound();
     new FileExtensionContentTypeProvider().TryGetContentType(path, out var mime);
+    // Browsers may keep media for the evening, a CDN in between may not.
+    response.Headers.CacheControl = "private, max-age=3600";
     // A stream is sent in small chunks; a byte array would be buffered whole for every viewer.
     return Results.File(new MemoryStream(bytes, writable: false), mime ?? "application/octet-stream", enableRangeProcessing: true);
 });

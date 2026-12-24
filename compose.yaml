@@ -10,6 +10,8 @@ services:
       - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-5080}:8080"
     environment:
       PublicUrl: "${PUBLIC_URL:-http://localhost:5080}"
+      # One password for the whole site, at least 8 characters. Empty: no password.
+      AccessPassword: "${ACCESS_PASSWORD:-}"
     restart: unless-stopped
     init: true
     read_only: true
