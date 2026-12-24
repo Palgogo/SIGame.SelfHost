@@ -1,4 +1,4 @@
-import { uploadLocalPackage, runConfiguredGame, toContractTimeSettings, uploadLocalAvatar } from '../src/client/SelfHostedClient';
+import { PACKAGE_PART_SIZE, uploadLocalPackage, runConfiguredGame, toContractTimeSettings, uploadLocalAvatar } from '../src/client/SelfHostedClient';
 import ServerTimeSettings from '../src/client/contracts/ServerTimeSettings';
 import GameCreationResultCode from '../src/client/contracts/GameCreationResultCode';
 import PackageType from '../src/client/contracts/PackageType';
@@ -43,6 +43,27 @@ describe('self-hosted server adapter', () => {
 			type: PackageType.LibraryItem, uri: 'local-id', contentServiceUri: null, secret: null, source: null,
 		});
 		expect(fetchMock).toHaveBeenCalledWith('http://local:5080/api/local/packages', expect.objectContaining({ method: 'POST', body: data }));
+	});
+
+	it('uploads a large package in parts and repeats a failed part', async () => {
+		const size = PACKAGE_PART_SIZE + 10;
+		const data = { size, slice: (from: number, to: number) => ({ size: Math.min(to, size) - from }) } as unknown as Blob;
+		const progress = jest.fn();
+		fetchMock
+			.mockResolvedValueOnce({ ok: true, json: async () => ({ uploadId: 'u' }) })
+			.mockRejectedValueOnce(new Error('network'))
+			.mockResolvedValueOnce({ ok: true })
+			.mockResolvedValueOnce({ ok: true })
+			.mockResolvedValueOnce({ ok: true, json: async () => ({ packageId: 'big' }) });
+		expect((await uploadLocalPackage('http://local/', data, progress)).uri).toBe('big');
+		expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+			`http://local/api/local/uploads?size=${size}`,
+			'http://local/api/local/uploads/u?offset=0',
+			'http://local/api/local/uploads/u?offset=0',
+			`http://local/api/local/uploads/u?offset=${PACKAGE_PART_SIZE}`,
+			'http://local/api/local/uploads/u/finish',
+		]);
+		expect(progress).toHaveBeenLastCalledWith(1);
 	});
 
 	it('surfaces a rejected package error', async () => {

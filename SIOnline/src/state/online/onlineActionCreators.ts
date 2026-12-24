@@ -407,7 +407,11 @@ async function getPackageInfoAsync(state: State, game: GameState, dataContext: D
 		dispatch(uploadPackageStarted());
 
 		try {
-			return await uploadLocalPackage(dataContext.serverUri, game.package.data);
+			return await uploadLocalPackage(
+				dataContext.serverUri,
+				game.package.data,
+				progress => dispatch(uploadPackageProgress(progress))
+			);
 		} finally {
 			dispatch(uploadPackageFinished());
 		}

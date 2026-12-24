@@ -14,6 +14,8 @@ public sealed class PackageStore
     private readonly ConcurrentDictionary<string, byte[]> packages = new();
     private readonly ConcurrentDictionary<(string Id, string Path), Lazy<byte[]?>> media = new();
     private readonly Dictionary<string, long> unusedSince = new();
+    private const long StaleUploadMs = 10 * 60 * 1000;
+    private readonly Dictionary<string, PartialUpload> uploads = new();
 
     public async Task<string> UploadAsync(Stream source, CancellationToken cancellation)
     {
@@ -27,7 +29,72 @@ public sealed class PackageStore
                 throw new InvalidDataException($"Package exceeds {MaxPackageSizeMb} MiB.");
             await buffer.WriteAsync(chunk.AsMemory(0, length), cancellation);
         }
-        var bytes = buffer.ToArray();
+        return Store(buffer.ToArray());
+    }
+
+    private sealed class PartialUpload(int size)
+    {
+        public byte[] Bytes { get; } = new byte[size];
+        public int Received { get; set; }
+        public long LastUsed { get; set; } = Environment.TickCount64;
+        public SemaphoreSlim Gate { get; } = new(1);
+    }
+
+    /// <summary>Starts an upload in parts: proxies such as Cloudflare refuse one request with a large package.</summary>
+    public string StartUpload(long size)
+    {
+        if (size is < 1 or > MaxBytes) throw new InvalidDataException($"Package exceeds {MaxPackageSizeMb} MiB.");
+        lock (uploads)
+        {
+            RemoveStaleUploads();
+            if (uploads.Count >= 2) throw new InvalidDataException("Two packages are being uploaded already. Try again later.");
+            var id = Guid.NewGuid().ToString("N");
+            uploads[id] = new((int)size);
+            return id;
+        }
+    }
+
+    public async Task AppendAsync(string id, long offset, Stream source, CancellationToken cancellation)
+    {
+        var upload = FindUpload(id);
+        await upload.Gate.WaitAsync(cancellation);
+        try
+        {
+            // An earlier offset is a retry of a part that did not arrive completely.
+            if (offset < 0 || offset > upload.Received) throw new InvalidDataException("Wrong part offset.");
+            var position = (int)offset;
+            int length;
+            while (position < upload.Bytes.Length && (length = await source.ReadAsync(upload.Bytes.AsMemory(position), cancellation)) > 0)
+                position += length;
+            if (await source.ReadAsync(new byte[1], cancellation) > 0) throw new InvalidDataException("More data than announced.");
+            upload.Received = Math.Max(upload.Received, position);
+            upload.LastUsed = Environment.TickCount64;
+        }
+        finally { upload.Gate.Release(); }
+    }
+
+    public string FinishUpload(string id)
+    {
+        var upload = FindUpload(id);
+        if (upload.Received != upload.Bytes.Length) throw new InvalidDataException("The package did not arrive completely.");
+        lock (uploads) uploads.Remove(id);
+        return Store(upload.Bytes);
+    }
+
+    private PartialUpload FindUpload(string id)
+    {
+        lock (uploads) return uploads.GetValueOrDefault(id) ?? throw new InvalidDataException("Unknown upload. Start again.");
+    }
+
+    private void RemoveStaleUploads()
+    {
+        foreach (var (id, upload) in uploads.ToArray())
+            if (Environment.TickCount64 - upload.LastUsed > StaleUploadMs) uploads.Remove(id);
+    }
+
+    private string Store(byte[] bytes)
+    {
+        if (packages.Count >= 32) throw new InvalidDataException("Prototype package limit reached; restart the server.");
         using (var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read))
         {
             if (zip.Entries.Count > 10000 || zip.Entries.Sum(e => e.Length) > MaxUnpackedBytes)
@@ -56,6 +123,7 @@ public sealed class PackageStore
     /// <summary>Forgets packages that no room has used for the given time. Not thread-safe: called under the room creation lock.</summary>
     public int RemoveUnused(IReadOnlySet<string> inUse, TimeSpan timeout, TimeProvider clock)
     {
+        lock (uploads) RemoveStaleUploads();
         var removed = 0;
         foreach (var id in packages.Keys)
         {
