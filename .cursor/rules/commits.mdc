@@ -1,0 +1,6 @@
+---
+description: Format of commit messages in this repository. Use when writing or changing a commit.
+alwaysApply: false
+---
+
+Follow `docs/fork/commits.md`. The `commit-msg` hook checks it.

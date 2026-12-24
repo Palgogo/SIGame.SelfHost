@@ -1,0 +1,39 @@
+#!/bin/sh
+# Checks a commit message against docs/fork/commits.md and adds the Branch line.
+# Enable once per clone: git config core.hooksPath .githooks
+file=$1; dir=$(dirname "$0"); areas=$(cat "$dir/areas")
+text=$(git stripspace --strip-comments < "$file")
+subject=$(printf '%s\n' "$text" | sed -n 1p)
+
+case $subject in "Merge "*|"Revert "*|"fixup! "*|"squash! "*|"amend! "*) exit 0 ;; esac
+[ -n "$subject" ] || exit 0
+
+errors=""
+fail() { errors="$errors  - $1
+"; }
+
+[ "$(printf %s "$subject" | wc -m)" -le 72 ] || fail "the first line is longer than 72 characters"
+case $subject in *.) fail "the first line ends with a period" ;; esac
+case $subject in
+  [Aa]dded*|[Ff]ixed*|[Cc]hanged*|[Uu]pdated*|[Rr]emoved*|[Mm]ade\ *|[Aa]dding*|[Ff]ixing*|[Cc]hanging*|[Uu]pdating*|[Rr]emoving*)
+    fail "write the first line as an order: \"Add\", not \"Added\" or \"Adding\"" ;;
+esac
+[ -z "$(printf '%s\n' "$text" | sed -n 2p)" ] || fail "the second line must be empty"
+printf '%s\n' "$text" | grep -q '^Why:' || fail "no \"Why:\" section: which problem does this solve?"
+printf '%s\n' "$text" | grep -q '^What:' || fail "no \"What:\" section: how is it solved?"
+
+area=$(printf '%s\n' "$text" | git interpret-trailers --parse | sed -n 's/^Area: *//p' | sed -n 1p)
+first=${area%%,*}
+if [ -z "$area" ]; then fail "no \"Area:\" line in the last paragraph, one of: $areas"
+else case " $areas " in *" $first "*) ;; *) fail "unknown area \"$first\", use one of: $areas" ;; esac
+fi
+
+if [ -n "$errors" ]; then
+  printf 'Commit message does not follow docs/fork/commits.md:\n%s' "$errors" >&2
+  printf 'The text is kept. Fix it with: git commit -e -F "%s"\n' "$file" >&2
+  exit 1
+fi
+
+branch=$(git symbolic-ref --quiet --short HEAD) &&
+  git interpret-trailers --in-place --if-exists doNothing --trailer "Branch: $branch" "$file"
+exit 0

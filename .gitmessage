@@ -1,12 +1,18 @@
 
 
-# Subject above: what changes, in the imperative, up to 72 characters.
+# Subject above: an order, what changes, up to 72 characters, no period.
 #
-# Why:      the problem, how it was noticed, numbers if there are any
-# What:     the approach, not a list of files
-# Result:   what was measured or checked, and what was not
-# Cost:     drawbacks and new limits
-# Alternatives not taken: and the reason
+# Why:
+# the problem and who notices it, numbers if there are any
 #
-# Area: server | client | engine | docs, then a topic such as memory or table
-# Branch: 
+# What:
+# the approach, not a list of files
+#
+# Result:
+# what was measured or checked, and what was not
+#
+# Cost:
+# drawbacks, new limits, alternatives not taken and the reason
+#
+# Area: server | client | engine | docs | tools, then a topic: server, memory
+# The hook adds the Branch line. Full rules: docs/fork/commits.md
