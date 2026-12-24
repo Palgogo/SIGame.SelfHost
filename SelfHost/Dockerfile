@@ -1,4 +1,4 @@
-FROM node:24-bookworm-slim AS client
+FROM docker.io/library/node:24-bookworm-slim AS client
 WORKDIR /src/SIOnline
 COPY SIOnline/package.json SIOnline/package-lock.json ./
 RUN npm ci --no-audit --no-fund
