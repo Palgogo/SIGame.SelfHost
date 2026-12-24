@@ -42,6 +42,7 @@ import {
 	setYesButtonKey
 } from './state/settingsSlice';
 import { commonErrorChanged, setFontsReady } from './state/commonSlice';
+import isInjectedScriptError from './utils/isInjectedScriptError';
 import { saveStateToStorage } from './state/StateHelpers';
 import { INavigationState, setCensored, setFullScreenSupported, settingKeyChanged, windowSizeChanged } from './state/uiSlice';
 import { navigate } from './utils/Navigator';
@@ -259,6 +260,11 @@ function subscribeToExternalEvents(store: Store<State, any>, host: IHost) {
 	window.addEventListener('error', (e: ErrorEvent) => {
 		if (e.message.includes('ResizeObserver loop')) {
 			// It is a well-known, benign warning
+			return false;
+		}
+
+		if (isInjectedScriptError(e.message)) {
+			console.warn(`Ignored an error of a browser script: ${e.message}`);
 			return false;
 		}
 
