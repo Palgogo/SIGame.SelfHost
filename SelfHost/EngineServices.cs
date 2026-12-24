@@ -8,9 +8,9 @@ namespace SelfHost;
 internal sealed class EngineHost(ILogger<EngineHost> logger) : IGameHost
 {
     public SICore.Models.HostOptions Options { get; } = new();
-    public int MaxImageSizeKb => 10240;
-    public int MaxAudioSizeKb => 51200;
-    public int MaxVideoSizeKb => 102400;
+    public int MaxImageSizeKb => 51200;
+    public int MaxAudioSizeKb => 204800;
+    public int MaxVideoSizeKb => 1048576;
     public bool AreCustomAvatarsSupported => false;
     public void SendError(Exception exc, bool isWarning = false) => logger.LogError(exc, "Game engine error");
     public void SaveReport(GameResult result) => logger.LogInformation("Game report received");

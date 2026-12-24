@@ -9,7 +9,7 @@ public sealed class TaskRunner<T> : IDisposable where T : struct
     /// <summary>
     /// Maximum time to schedule a task, 0.1 s.
     /// </summary>
-    private const int MaximumWaitTime = 1200;
+    private const int MaximumWaitTime = 6000;
 
     /// <summary>
     /// Minimum interval before task fire that alows rescheduling (to avoid concurrency issues).

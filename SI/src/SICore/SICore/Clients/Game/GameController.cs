@@ -29,7 +29,7 @@ public sealed class GameController : ITaskRunHandler<Tasks>, IDisposable
 {
     private const int MaxAnswerLength = 350;
 
-    private const int DefaultAudioVideoTime = 1200; // maximum audio/video duration (120 s)
+    private const int DefaultAudioVideoTime = 6000; // maximum audio/video duration (10 min); normally clients report the end earlier
 
     private const int DefaultMediaTime = 50;
 

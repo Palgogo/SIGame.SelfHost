@@ -8,9 +8,9 @@ namespace SelfHost;
 /// <summary>Stores bounded, validated SIQ archives; never fetches arbitrary client URLs.</summary>
 public sealed class PackageStore
 {
-    public const int MaxPackageSizeMb = 512;
+    public const int MaxPackageSizeMb = 1024;
     public const long MaxBytes = MaxPackageSizeMb * 1024L * 1024;
-    public const long MaxUnpackedBytes = 2L * 1024 * 1024 * 1024;
+    public const long MaxUnpackedBytes = 4L * 1024 * 1024 * 1024;
     private readonly ConcurrentDictionary<string, byte[]> packages = new();
 
     public async Task<string> UploadAsync(Stream source, CancellationToken cancellation)
