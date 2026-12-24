@@ -1,0 +1,138 @@
+name: Container image
+
+on:
+  push:
+    branches: [media-limits]
+    tags: ['web-v*']
+    paths-ignore: ['docs/**', '**.md']
+  pull_request:
+  schedule:
+    - cron: '17 4 * * 1' # every Monday: security updates of the base image
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/palgogo/sigame-selfhost
+
+jobs:
+  client:
+    name: Client tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: SIOnline
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: SIOnline/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx jest test/ --testPathIgnorePatterns GameIntegration selfhost-tests e2e
+
+  image:
+    name: Build, check, publish
+    needs: client
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io
+      id-token: write # sign the origin of the image
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build for the checks
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: SelfHost/Dockerfile
+          load: true
+          pull: true
+          tags: sigame-selfhost:check
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Room, upload and video checks
+        run: dotnet run --project SelfHost.Smoke -- --room-lifetime
+
+      - name: Play in the container with the same limits as in compose.yaml
+        run: |
+          docker run -d --name sigame -p 127.0.0.1:5080:8080 --read-only --tmpfs /tmp:rw,noexec,nosuid,size=128m \
+            --cap-drop ALL --security-opt no-new-privileges --memory 1g sigame-selfhost:check
+          for _ in $(seq 30); do curl -sf http://localhost:5080/health && break; sleep 1; done
+          dotnet run --project SelfHost.Smoke -- http://localhost:5080
+          docker exec sigame dotnet SelfHost.dll --health
+      - name: Server log
+        if: failure()
+        run: docker logs sigame
+
+      - name: Known vulnerabilities that have a fix
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: sigame-selfhost:check
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Tags and labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          flavor: latest=false
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=,format=short,enable=${{ github.event_name != 'schedule' }}
+            type=match,pattern=web-v(.+),group=1
+          labels: |
+            org.opencontainers.image.title=SIGame SelfHost
+            org.opencontainers.image.licenses=MIT AND GPL-3.0-only
+
+      - name: Log in to ghcr.io
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish for x86-64 and arm64
+        id: push
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: SelfHost/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          sbom: true
+          provenance: mode=max
+
+      - name: Sign the origin
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true

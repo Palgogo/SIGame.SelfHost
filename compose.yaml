@@ -2,7 +2,8 @@ name: sigame-selfhost
 
 services:
   sigame:
-    image: sigame-selfhost:local
+    # Ready image from GitHub. To build it here: docker compose up -d --build
+    image: ghcr.io/palgogo/sigame-selfhost:${TAG:-latest}
     build:
       context: .
       dockerfile: SelfHost/Dockerfile
@@ -21,6 +22,8 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    # Packages and media are kept in memory
+    mem_limit: ${MEMORY_LIMIT:-4g}
     logging:
       driver: json-file
       options:

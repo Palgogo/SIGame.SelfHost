@@ -3,6 +3,12 @@ using Microsoft.AspNetCore.StaticFiles;
 using SI.GameServer.Contract;
 using SelfHost;
 
+if (args is ["--health"])
+{
+    Environment.ExitCode = await HealthProbe.RunAsync();
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();

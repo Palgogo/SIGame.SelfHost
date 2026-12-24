@@ -7,7 +7,7 @@
 #   home-server.sh stop       ends the server with all its games
 # IMAGE and ENGINE (podman or docker) can be set in the environment.
 port=5080; name=sigame-selfhost
-image=${IMAGE:-localhost/sigame-selfhost:latest}; engine=${ENGINE:-podman}; mode=${1:-local}
+image=${IMAGE:-ghcr.io/palgogo/sigame-selfhost:latest}; engine=${ENGINE:-podman}; mode=${1:-local}
 
 # Address that Tailscale already forwards on port 443, empty if none
 served() { tailscale serve status --json 2>/dev/null | jq -r '[.Web // {} | to_entries[] | select(.key | endswith(":443")) | .value.Handlers[].Proxy] | first // empty'; }

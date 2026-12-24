@@ -18,13 +18,14 @@
 Нужен Podman или Docker (`ENGINE=docker`).
 
 ```sh
-podman build --format docker -t sigame-selfhost -f SelfHost/Dockerfile .
 scripts/home-server.sh phones      # телефоны в том же Wi-Fi, можно без интернета
 scripts/home-server.sh tailscale   # свои устройства через Tailscale, откуда угодно
 scripts/home-server.sh stop
 ```
 
-Вместо сборки можно загрузить готовый образ из [Releases](https://github.com/Palgogo/SIGame.SelfHost/releases): `podman load -i sigame-selfhost-image.tar.gz`.
+Скрипт сам скачает готовый образ `ghcr.io/palgogo/sigame-selfhost`. Собрать свой: `podman build --format docker -t sigame-selfhost -f SelfHost/Dockerfile .`, затем запускать с `IMAGE=localhost/sigame-selfhost`.
+
+**На сервере, постоянно:** `cp .env.example .env`, указать адрес и пароль, затем `docker compose up -d`. Обновление: `docker compose pull && docker compose up -d`. Как устроены образ и сборка: [container.md](docs/fork/container.md).
 
 1. На компьютере: «Игра онлайн», новая игра, пакет `.siq`, роль **«Зритель»**, в правилах включить **«Устная игра»**.
 2. На телефоне: открыть адрес или QR-код, войти в комнату, нажать **«Ведущий»**.
